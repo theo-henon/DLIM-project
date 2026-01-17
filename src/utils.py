@@ -48,26 +48,31 @@ def display_image_grid(images: torch.Tensor, ncol=8, filename: str = None):
         plt.show()
 
 
-def add_gaussian_noise(x0: torch.Tensor, t: torch.Tensor, sigmas_cumprod: torch.Tensor) -> torch.Tensor:
+def add_gaussian_noise(
+    x0: torch.Tensor,
+    t: torch.Tensor,
+    sigmas_cumprod: torch.Tensor,
+    noise: torch.Tensor,
+) -> torch.Tensor:
     """
     Adds Gaussian noise to the input tensor x0 at timesteps t using the cumulative product of sigmas.
     Args:
         x0 (torch.Tensor): Original input tensor with shape (B, C, H, W).
         t (torch.Tensor): Tensor of timesteps with shape (B,).
-        sigmas_cumprod (torch.Tensor): Cumulative product of sigmas for each timestep (T,).
+        sigmas_cumprod (torch.Tensor): Cumulative product of sigmas for each timestep (T+1,).
+        noise (torch.Tensor): Gaussian noise ε ~ N(0, I), same shape as x0.
     Returns:
-        torch.Tensor: Noisy tensor at timesteps t.
+        torch.Tensor: Noisy tensor x_t.
     """
-    noise = torch.randn_like(x0)
-    # Ensure sigmas_cumprod is on the same device
     sigmas_cumprod = sigmas_cumprod.to(x0.device)
 
-    # Gather per-sample alpha values and reshape for broadcasting: (B, 1, 1, 1)
     sigmas = sigmas_cumprod[t].view(-1, 1, 1, 1)
-    sqrt_sigmas = torch.sqrt(sigmas)
-    sqrt_one_minus_sigmas = torch.sqrt(1.0 - sigmas)
-    xt = sqrt_sigmas * x0 + sqrt_one_minus_sigmas * noise
-    
+
+    xt = (
+        torch.sqrt(sigmas) * x0 +
+        torch.sqrt(1.0 - sigmas) * noise
+    )
+
     return xt
 
 def generate_sigmas_cumprod(T: int, beta_start: float = 0.0001, beta_end: float = 0.02) -> torch.Tensor:
@@ -80,7 +85,14 @@ def generate_sigmas_cumprod(T: int, beta_start: float = 0.0001, beta_end: float 
     Returns:
         torch.Tensor: Cumulative product of sigmas with shape (T,).
     """
+    # betas for timesteps 1..T
     betas = torch.linspace(beta_start, beta_end, T)
-    sigmas = 1 - betas
-    sigmas_cumprod = torch.cumprod(sigmas, dim=0)
+    alphas = 1 - betas
+    # cumulative product for timesteps 1..T
+    alphas_cumprod = torch.cumprod(alphas, dim=0)
+
+    # Prepend value for t=0 so indexing with t in [0..T] is valid
+    sigmas_cumprod = torch.empty(T + 1, dtype=alphas_cumprod.dtype)
+    sigmas_cumprod[0] = 1.0
+    sigmas_cumprod[1:] = alphas_cumprod
     return sigmas_cumprod

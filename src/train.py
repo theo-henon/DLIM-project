@@ -11,7 +11,6 @@ def train_ddpm(
     T: int,
 ):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
 
     model.to(device)
@@ -23,27 +22,33 @@ def train_ddpm(
 
         for step, (x0, _) in enumerate(train_loader):
             x0 = x0.to(device)
+            B = x0.size(0)
 
-            # 1. sample t ~ Uniform(0, T)
-            t = torch.randint(0, T, (x0.size(0),), device=device)
+            # 1. sample t ~ Uniform({1, ..., T})
+            t = torch.randint(1, T + 1, (B,), device=device)
 
-            # 2. sample noise
+            # 2. sample epsilon ~ N(0, I)
             noise = torch.randn_like(x0)
 
-            # 3. compute x_t
-            xt = add_gaussian_noise(x0, t, sigmas_cumprod)
+            # 3. compute x_t using THE SAME noise
+            xt = add_gaussian_noise(
+                x0=x0,
+                t=t,
+                sigmas_cumprod=sigmas_cumprod,
+                noise=noise,
+            )
 
-            # 4. predict noise
+            # 4. predict noise ε_theta(x_t, t)
+            # TODO: Modify model to also take t as input
             noise_pred = model(xt)
 
-            # 5. loss
+            # 5. loss = ||ε - ε_theta||^2
             loss = torch.nn.functional.mse_loss(noise_pred, noise)
 
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
 
-            # logging
             epoch_loss += loss.item()
 
             if step % 100 == 0:
@@ -54,9 +59,8 @@ def train_ddpm(
                 )
 
         epoch_time = time.time() - start_time
-
         print(
             f"=== Epoch {epoch+1} completed === "
-            f"Loss: {loss.item():.6f} | "
+            f"Loss: {epoch_loss / len(train_loader):.6f} | "
             f"Time: {epoch_time:.2f}s"
         )

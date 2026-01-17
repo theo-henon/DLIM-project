@@ -1,6 +1,7 @@
 from models.simple_unet import SimpleUnet
 from utils import load_datasets, display_image_grid, get_data_loader, generate_sigmas_cumprod
 from train import train_ddpm
+from sample import sample_ddpm
 
 # Load CIFAR-10 dataset
 train_dataset, test_dataset = load_datasets()
@@ -18,10 +19,20 @@ test_batch_images = next(iter(test_loader))[0]
 display_image_grid(train_batch_images, ncol=batch_size // 2, filename="train_images_grid.png")
 display_image_grid(test_batch_images, ncol=batch_size // 2, filename="test_images_grid.png")
 
-# simple_unet = SimpleUnet()
-# print(simple_unet)
+simple_unet = SimpleUnet()
+print(simple_unet)
 
-# # Hyperparameters for diffusion process
-# T=1000
-# sigmas_cumprod = generate_sigmas_cumprod(T=T, beta_start=0.0001, beta_end=0.02)
-# train_ddpm(model=simple_unet, train_loader=train_loader, sigmas_cumprod=sigmas_cumprod, num_epochs=1, T=T)
+# Hyperparameters for diffusion process
+T=1000
+sigmas_cumprod = generate_sigmas_cumprod(T=T, beta_start=0.0001, beta_end=0.02)
+train_ddpm(model=simple_unet, train_loader=train_loader, sigmas_cumprod=sigmas_cumprod, num_epochs=10, T=T)
+
+samples = sample_ddpm(
+    model=simple_unet,
+    sigmas_cumprod=sigmas_cumprod,
+    T=T,
+    shape=(8, 3, 32, 32),
+)
+
+
+display_image_grid(samples.cpu(), filename="samples.png")
