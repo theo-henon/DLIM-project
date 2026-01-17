@@ -18,8 +18,10 @@ class SimpleUnet(torch.nn.Module):
             torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
             torch.nn.ReLU(),
             torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.MaxPool2d(kernel_size=2, stride=2),
         )
+
+        # Pooling separated so we can keep pre-pooled features for skip connections
+        self.pool1 = torch.nn.MaxPool2d(kernel_size=2, stride=2)
 
         # Bottleneck
         self.bottleneck = torch.nn.Sequential(
@@ -44,14 +46,15 @@ class SimpleUnet(torch.nn.Module):
 
     def forward(self, x):
         # Encoder pass
-        enc1_out = self.encoder1(x)
-        
-        # Bottleneck pass
-        bottleneck_out = self.bottleneck(enc1_out)
+        enc1 = self.encoder1(x)            # feature map before pooling (B,64,32,32)
+        enc1_pooled = self.pool1(enc1)     # pooled feature map (B,64,16,16)
+
+        # Bottleneck pass (operates on pooled features)
+        bottleneck_out = self.bottleneck(enc1_pooled)
 
         # Decoder pass
         up1_out = self.up1_convtransp(bottleneck_out)
-        up1_out = torch.cat((up1_out, enc1_out), dim=1)
+        up1_out = torch.cat((up1_out, enc1), dim=1)
         up1_out = self.up1_block(up1_out)
 
         out = self.out_conv(up1_out)
