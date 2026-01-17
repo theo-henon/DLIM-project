@@ -2,7 +2,7 @@ import torch
 
 class SimpleUnet(torch.nn.Module):
     """
-        A simple U-Net architecture for diffusion.
+        A simple U-Net architecture.
         Based on the original U-Net paper:
         https://arxiv.org/abs/1505.04597
     """
@@ -34,22 +34,22 @@ class SimpleUnet(torch.nn.Module):
         # Decoder
         self.up1_convtransp = torch.nn.ConvTranspose2d(128, 64, 2, stride=2)
         self.up1_block = torch.nn.Sequential(
-            torch.nn.Conv2d(128, 64, 3, padding=1),
+            torch.nn.Conv2d(in_channels=128, out_channels=64, kernel_size=3, padding=1),
             torch.nn.ReLU(),
-            torch.nn.Conv2d(64, 64, 3, padding=1),
+            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
             torch.nn.ReLU()
         )
 
         # Sortie
-        self.out_conv = torch.nn.Conv2d(64, 3, 1)
+        self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)
 
 
     def forward(self, x):
         # Encoder pass
-        enc1 = self.encoder1(x)            # feature map before pooling (B,64,32,32)
-        enc1_pooled = self.pool1(enc1)     # pooled feature map (B,64,16,16)
+        enc1 = self.encoder1(x)
+        enc1_pooled = self.pool1(enc1)
 
-        # Bottleneck pass (operates on pooled features)
+        # Bottleneck pass
         bottleneck_out = self.bottleneck(enc1_pooled)
 
         # Decoder pass
