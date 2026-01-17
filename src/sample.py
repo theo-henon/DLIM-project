@@ -11,8 +11,7 @@ def sample_ddpm(model: torch.nn.Module, sigmas_cumprod: torch.Tensor, T: int, sh
         for t in reversed(range(1, T + 1)):
             t_tensor = torch.full((shape[0],), t, device=device, dtype=torch.long)
 
-            # TODO: Modify model to also take t as input
-            eps_pred = model(x)
+            eps_pred = model(x, t_tensor)
 
             sigma_t = sigmas_cumprod[t]
             sigma_prev = sigmas_cumprod[t - 1] if t > 1 else torch.tensor(1.0, device=device)

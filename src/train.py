@@ -39,8 +39,7 @@ def train_ddpm(
             )
 
             # 4. predict noise ε_theta(x_t, t)
-            # TODO: Modify model to also take t as input
-            noise_pred = model(xt)
+            noise_pred = model(xt, t)
 
             # 5. loss = ||ε - ε_theta||^2
             loss = torch.nn.functional.mse_loss(noise_pred, noise)

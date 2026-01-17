@@ -44,7 +44,7 @@ class SimpleUnet(torch.nn.Module):
         self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)
 
 
-    def forward(self, x):
+    def forward(self, x, t=None):
         # Encoder pass
         enc1 = self.encoder1(x)
         enc1_pooled = self.pool1(enc1)
