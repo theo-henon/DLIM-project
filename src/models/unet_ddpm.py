@@ -2,6 +2,8 @@ import torch
 import math
 import torch.nn.functional as F
 
+from models.abstract_unet import AbstractUnet
+
 def sinusoidal_embedding(timesteps: torch.Tensor, dim: int) -> torch.Tensor:
     """
     timesteps: (B,)
@@ -22,7 +24,7 @@ def sinusoidal_embedding(timesteps: torch.Tensor, dim: int) -> torch.Tensor:
 
     return emb
 
-class UnetDDPM(torch.nn.Module):
+class UnetDDPM(AbstractUnet):
     """
         A simple U-Net architecture.
         Based on the original U-Net paper:
@@ -33,7 +35,7 @@ class UnetDDPM(torch.nn.Module):
         https://arxiv.org/pdf/1706.03762
     """
 
-    def __init__(self, time_dim: int = 128):
+    def __init__(self):
         super(UnetDDPM, self).__init__()
 
         # Encoder
@@ -42,8 +44,8 @@ class UnetDDPM(torch.nn.Module):
 
         # Bottleneck + time embedding
         self.bottleneck = self._create_bottleneck(in_channels=128, out_channels=256)
-        self.time_dim = time_dim
-        self.time_mlp = self._create_time_mlp(time_dim=time_dim)
+        self.time_dim = self.bottleneck[0].out_channels
+        self.time_mlp = self._create_time_mlp(time_dim=self.time_dim)
 
         # Decoder
         self.dec_convtransp1, self.dec_block1 = self._create_decoder_block(in_channels=256, out_channels=128)
@@ -52,25 +54,6 @@ class UnetDDPM(torch.nn.Module):
         # Output
         self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)
 
-
-    def _create_encoder_block(self, in_channels: int, out_channels: int) -> tuple[torch.nn.Sequential, torch.nn.MaxPool2d]:
-        conv_block = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-        )
-        pool = torch.nn.MaxPool2d(kernel_size=2, stride=2)
-        return conv_block, pool
-        
-    def _create_bottleneck(self, in_channels: int, out_channels: int) -> torch.nn.Sequential:
-        bottleneck = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-        )
-        return bottleneck
     
     def _create_time_mlp(self, time_dim: int) -> torch.nn.Sequential:
         time_mlp = torch.nn.Sequential(
@@ -79,16 +62,6 @@ class UnetDDPM(torch.nn.Module):
             torch.nn.Linear(in_features=time_dim, out_features=time_dim),
         )
         return time_mlp
-    
-    def _create_decoder_block(self, in_channels: int, out_channels: int) -> tuple[torch.nn.ConvTranspose2d, torch.nn.Sequential]:
-        conv_transpose = torch.nn.ConvTranspose2d(in_channels=in_channels, out_channels=out_channels, kernel_size=2, stride=2)
-        conv_block = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-        )
-        return conv_transpose, conv_block
 
     def forward(self, x, t):
         # Encoder pass

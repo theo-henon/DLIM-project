@@ -1,6 +1,8 @@
 import torch
 
-class SimpleUnet(torch.nn.Module):
+from abstract_unet import AbstractUnet
+
+class SimpleUnet(AbstractUnet):
     """
         A simple U-Net architecture.
         Based on the original U-Net paper:
@@ -11,34 +13,13 @@ class SimpleUnet(torch.nn.Module):
         super(SimpleUnet, self).__init__()
 
         # Encoder
-        self.encoder1 = torch.nn.Sequential(
-            # Conv block 1
-            torch.nn.Conv2d(in_channels=3, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-        )
-
-        # Pooling separated so we can keep pre-pooled features for skip connections
-        self.pool1 = torch.nn.MaxPool2d(kernel_size=2, stride=2)
+        self.encoder1, self.pool1 = self._create_encoder_block(in_channels=3, out_channels=64)
 
         # Bottleneck
-        self.bottleneck = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=128, out_channels=128, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-        )
+        self.bottleneck = self._create_bottleneck(in_channels=64, out_channels=128)
 
         # Decoder
-        self.up1_convtransp = torch.nn.ConvTranspose2d(128, 64, 2, stride=2)
-        self.up1_block = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=128, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU()
-        )
+        self.up1_convtransp, self.up1_block = self._create_decoder_block(in_channels=128, out_channels=64)
 
         # Sortie
         self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)

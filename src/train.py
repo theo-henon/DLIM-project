@@ -72,7 +72,7 @@ if __name__ == "__main__":
     train_dataset, test_dataset = load_datasets()
     train_loader = get_data_loader(train_dataset, batch_size=64, shuffle=True, num_workers=16)
 
-    model = UnetDDPM(time_dim=256)
+    model = UnetDDPM()
     print(model)
 
     # Hyperparameters for diffusion process
