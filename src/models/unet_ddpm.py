@@ -2,7 +2,7 @@ import torch
 import math
 import torch.nn.functional as F
 
-def sinusoidal_embedding(timesteps, dim):
+def sinusoidal_embedding(timesteps: torch.Tensor, dim: int) -> torch.Tensor:
     """
     timesteps: (B,)
     returns: (B, dim)
@@ -37,64 +37,80 @@ class UnetDDPM(torch.nn.Module):
         super(UnetDDPM, self).__init__()
 
         # Encoder
-        self.encoder1 = torch.nn.Sequential(
-            # Conv block 1
-            torch.nn.Conv2d(in_channels=3, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-        )
+        self.enc_block1, self.pool1 = self._create_encoder_block(in_channels=3, out_channels=64)
+        self.enc_block2, self.pool2 = self._create_encoder_block(in_channels=64, out_channels=128)
 
-        # Pooling separated so we can keep pre-pooled features for skip connections
-        self.pool1 = torch.nn.MaxPool2d(kernel_size=2, stride=2)
-
-        # Bottleneck
-        self.bottleneck = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=64, out_channels=128, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=128, out_channels=128, kernel_size=3, padding=1),
-            torch.nn.ReLU(),
-        )
-
-        # Time embedding MLP
+        # Bottleneck + time embedding
+        self.bottleneck = self._create_bottleneck(in_channels=128, out_channels=256)
         self.time_dim = time_dim
-        self.time_mlp = torch.nn.Sequential(
+        self.time_mlp = self._create_time_mlp(time_dim=time_dim)
+
+        # Decoder
+        self.dec_convtransp1, self.dec_block1 = self._create_decoder_block(in_channels=256, out_channels=128)
+        self.dec_convtransp2, self.dec_block2 = self._create_decoder_block(in_channels=128, out_channels=64)
+
+        # Output
+        self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)
+
+
+    def _create_encoder_block(self, in_channels: int, out_channels: int) -> tuple[torch.nn.Sequential, torch.nn.MaxPool2d]:
+        conv_block = torch.nn.Sequential(
+            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
+            torch.nn.ReLU(),
+            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
+            torch.nn.ReLU(),
+        )
+        pool = torch.nn.MaxPool2d(kernel_size=2, stride=2)
+        return conv_block, pool
+        
+    def _create_bottleneck(self, in_channels: int, out_channels: int) -> torch.nn.Sequential:
+        bottleneck = torch.nn.Sequential(
+            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
+            torch.nn.ReLU(),
+            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
+            torch.nn.ReLU(),
+        )
+        return bottleneck
+    
+    def _create_time_mlp(self, time_dim: int) -> torch.nn.Sequential:
+        time_mlp = torch.nn.Sequential(
             torch.nn.Linear(in_features=time_dim, out_features=time_dim),
             torch.nn.SiLU(),
             torch.nn.Linear(in_features=time_dim, out_features=time_dim),
         )
-
-        # Decoder
-        self.up1_convtransp = torch.nn.ConvTranspose2d(in_channels=128, out_channels=64, kernel_size=2, stride=2)
-        self.up1_block = torch.nn.Sequential(
-            torch.nn.Conv2d(in_channels=128, out_channels=64, kernel_size=3, padding=1),
+        return time_mlp
+    
+    def _create_decoder_block(self, in_channels: int, out_channels: int) -> tuple[torch.nn.ConvTranspose2d, torch.nn.Sequential]:
+        conv_transpose = torch.nn.ConvTranspose2d(in_channels=in_channels, out_channels=out_channels, kernel_size=2, stride=2)
+        conv_block = torch.nn.Sequential(
+            torch.nn.Conv2d(in_channels=in_channels, out_channels=out_channels, kernel_size=3, padding=1),
             torch.nn.ReLU(),
-            torch.nn.Conv2d(in_channels=64, out_channels=64, kernel_size=3, padding=1),
-            torch.nn.ReLU()
+            torch.nn.Conv2d(in_channels=out_channels, out_channels=out_channels, kernel_size=3, padding=1),
+            torch.nn.ReLU(),
         )
-
-        # Sortie
-        self.out_conv = torch.nn.Conv2d(in_channels=64, out_channels=3, kernel_size=1)
-
+        return conv_transpose, conv_block
 
     def forward(self, x, t):
         # Encoder pass
-        enc1 = self.encoder1(x)
-        enc1_pooled = self.pool1(enc1)
-
-        # Embedding for time step
-        t_emb = sinusoidal_embedding(t, self.time_dim)
-        t_emb = self.time_mlp(t_emb)[:, :, None, None]
+        x = self.enc_block1(x)
+        enc1 = x # Save for skip connection
+        x = self.pool1(x)
+        x = self.enc_block2(x)
+        enc2 = x # Save for skip connection
+        x = self.pool2(x)
 
         # Bottleneck pass + embedding
-        bottleneck_out = self.bottleneck(enc1_pooled)
-        bottleneck_out = bottleneck_out + t_emb
+        t_emb = sinusoidal_embedding(t, self.time_dim)
+        t_emb = self.time_mlp(t_emb)[:, :, None, None]
+        x = self.bottleneck(x) + t_emb
 
         # Decoder pass
-        up1_out = self.up1_convtransp(bottleneck_out)
-        up1_out = torch.cat((up1_out, enc1), dim=1)
-        up1_out = self.up1_block(up1_out)
+        x = self.dec_convtransp1(x)
+        skip1 = torch.cat((x, enc2), dim=1) # Skip connection
+        x = self.dec_block1(skip1)
+        x = self.dec_convtransp2(x)
+        skip2 = torch.cat((x, enc1), dim=1) # Skip connection
+        x = self.dec_block2(skip2)
+        out = self.out_conv(x)
 
-        out = self.out_conv(up1_out)
         return out

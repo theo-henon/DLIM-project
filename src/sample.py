@@ -1,8 +1,14 @@
+import os
 import torch
+import rich.traceback
+rich.traceback.install()
+
+from models.unet_ddpm import UnetDDPM
+from utils import display_image_grid
 
 def sample_ddpm(model: torch.nn.Module, sigmas_cumprod: torch.Tensor, T: int, shape: tuple):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
+    model.to(device)
     model.eval()
 
     x = torch.randn(shape, device=device)
@@ -20,3 +26,25 @@ def sample_ddpm(model: torch.nn.Module, sigmas_cumprod: torch.Tensor, T: int, sh
             x = torch.sqrt(sigma_prev) * x0_pred + torch.sqrt(1 - sigma_prev) * eps_pred
 
     return x
+
+if __name__ == "__main__":
+    torch.manual_seed(42)
+
+    model = UnetDDPM(time_dim=256)
+    checkpoint = torch.load(os.path.join("models", "unet_ddpm-cifar10-256-T1000.pth"))
+    model.load_state_dict(checkpoint["model_state"])
+    sigmas_cumprod = checkpoint["sigmas_cumprod"]
+    T = checkpoint["T"]
+    print(model)
+    print(f"Loaded model from checkpoint with T={T}")
+    print(f"sigmas_cumprod shape: {sigmas_cumprod.shape}")
+
+    samples = sample_ddpm(
+        model=model,
+        sigmas_cumprod=sigmas_cumprod,
+        T=T,
+        shape=(16, 3, 32, 32),
+    )
+
+    samples = samples.clamp(-1, 1).cpu()
+    display_image_grid(samples, ncol=4, filename="samples.png")

@@ -1,7 +1,11 @@
 import torch
 
-from utils import add_gaussian_noise
+from models.unet_ddpm import UnetDDPM
+from utils import add_gaussian_noise, generate_sigmas_cumprod, get_data_loader, load_datasets
 import time
+import os
+import rich.traceback
+rich.traceback.install()
 
 def train_ddpm(
     model: torch.nn.Module,
@@ -63,3 +67,25 @@ def train_ddpm(
             f"Loss: {epoch_loss / len(train_loader):.6f} | "
             f"Time: {epoch_time:.2f}s"
         )
+
+if __name__ == "__main__":
+    train_dataset, test_dataset = load_datasets()
+    train_loader = get_data_loader(train_dataset, batch_size=64, shuffle=True, num_workers=16)
+
+    model = UnetDDPM(time_dim=256)
+    print(model)
+
+    # Hyperparameters for diffusion process
+    T=1000
+    sigmas_cumprod = generate_sigmas_cumprod(T=T, beta_start=0.0001, beta_end=0.02)
+    print(f"sigmas_cumprod shape: {sigmas_cumprod.shape}")
+    train_ddpm(model=model, train_loader=train_loader, sigmas_cumprod=sigmas_cumprod, num_epochs=100, T=T)
+
+    if not os.path.exists("models"):
+        os.makedirs("models")
+
+    torch.save({
+        "model_state": model.state_dict(),
+        "sigmas_cumprod": sigmas_cumprod,
+        "T": T,
+    }, os.path.join("models", "unet_ddpm-cifar10-256-T1000.pth"))
