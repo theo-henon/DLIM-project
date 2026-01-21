@@ -25,7 +25,7 @@ def load_datasets(data_dir="./data") -> tuple[VisionDataset, VisionDataset]:
 def get_data_loader(dataset: VisionDataset, batch_size=8, shuffle=True, num_workers=2) -> torch.utils.data.DataLoader:
     return torch.utils.data.DataLoader(dataset, batch_size=batch_size, shuffle=shuffle, num_workers=num_workers)
 
-def display_image_grid(images: torch.Tensor, ncol=8, filename: str = None):
+def display_image_grid(images: torch.Tensor, ncol=8, filename: str = None, figsize=(10,10)):
     """
     Displays a grid of images using matplotlib.
     Args:
@@ -38,7 +38,7 @@ def display_image_grid(images: torch.Tensor, ncol=8, filename: str = None):
     images = (images + 1) / 2.0
     grid_img = torchvision.utils.make_grid(images, nrow=ncol)
     np_img = grid_img.numpy()
-    plt.figure(figsize=(10, 10))
+    plt.figure(figsize=figsize)
     plt.imshow(np.transpose(np_img, (1, 2, 0)))
     plt.axis('off')
     

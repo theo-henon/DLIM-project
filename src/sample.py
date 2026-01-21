@@ -51,8 +51,8 @@ if __name__ == "__main__":
         model=model,
         sigmas_cumprod=sigmas_cumprod,
         T=T,
-        shape=(16, 3, 32, 32),
+        shape=(1024, 3, 32, 32),
     )
 
     samples = samples.clamp(-1, 1).cpu()
-    display_image_grid(samples, ncol=4, filename="samples.png")
+    display_image_grid(samples, ncol=32, filename="samples.png", figsize=(20,20))
