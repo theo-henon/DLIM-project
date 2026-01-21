@@ -214,3 +214,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# IDE files
+.vscode/
+.idea/
+
+# Data files
+data/
+*.png
+
+# Model checkpoints
+*.pth
+*.pt
