@@ -14,24 +14,27 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="A diffusion model application.")
 
     # Training args
-    parser.add_argument("--train", action="store_true", default=False, help="Enter training mode for the diffusion model.")
-    parser.add_argument("--batch-size", type=int, default=64, help="Batch size for model input.")
-    parser.add_argument("--num-workers", type=int, default=16, help="Number of workers for data loading.")
-    parser.add_argument("--no-shuffle", action="store_true", default=False, help="If enabled, do not shuffle the dataset during training.")
-    parser.add_argument("--num-epochs", type=int, default=100, help="Number of epochs for training.")
-    parser.add_argument("--checkpoints", type=int, default=10, help="Number of epochs between saving model checkpoints.")
-    parser.add_argument("--checkpoints-path", type=str, default="models", help="Path to save model checkpoints.")
-    parser.add_argument("--diffusion-steps", type=int, default=1000, help="Number of diffusion steps.")
-    parser.add_argument("--beta-start", type=float, default=0.0001, help="Starting value of beta for diffusion process.")
-    parser.add_argument("--beta-end", type=float, default=0.02, help="Ending value of beta for diffusion process.")
+    training_grp = parser.add_argument_group("Training Mode")
+    training_grp.add_argument("--train", action="store_true", default=False, help="Enter training mode for the diffusion model.")
+    training_grp.add_argument("--batch-size", type=int, default=64, help="Batch size for model input.")
+    training_grp.add_argument("--num-workers", type=int, default=16, help="Number of workers for data loading.")
+    training_grp.add_argument("--no-shuffle", action="store_true", default=False, help="If enabled, do not shuffle the dataset during training.")
+    training_grp.add_argument("--num-epochs", type=int, default=100, help="Number of epochs for training.")
+    training_grp.add_argument("--checkpoints", type=int, help="Number of epochs between saving model checkpoints. If not set, no intermediate checkpoints are saved.")
+    training_grp.add_argument("--checkpoints-path", type=str, default="models", help="Path to save model checkpoints.")
+    training_grp.add_argument("--diffusion-steps", type=int, default=1000, help="Number of diffusion steps.")
+    training_grp.add_argument("--beta-start", type=float, default=0.0001, help="Starting value of beta for diffusion process.")
+    training_grp.add_argument("--beta-end", type=float, default=0.02, help="Ending value of beta for diffusion process.")
     
     # Sampling args
-    parser.add_argument("--sample", action="store_true", default=True, help="Enter sampling mode to generate samples from a trained model.")
-    parser.add_argument("--n-samples", type=int, default=1, help="Number of samples to generate.")
-    parser.add_argument("--sample-size",type=int, nargs=2, default=(32, 32), metavar=("WIDTH", "HEIGHT"), help="Width and height of generated samples (WIDTH HEIGHT).",)
-    parser.add_argument("--sample-output", type=str, default="samples.png", help="Output file for generated samples.")
-    parser.add_argument("--model-path", type=str, help="Path to the trained model checkpoint.")
-    parser.add_argument("--seed", type=int, help="Random seed for sampling.")
+    sampling_grp = parser.add_argument_group("Sampling Mode")
+    sampling_grp.add_argument("--sample", action="store_true", default=True, help="Enter sampling mode to generate samples from a trained model.")
+    sampling_grp.add_argument("--n-samples", type=int, default=1, help="Number of samples to generate.")
+    sampling_grp.add_argument("--sample-size",type=int, nargs=2, default=(32, 32), metavar=("WIDTH", "HEIGHT"), help="Width and height of generated samples (WIDTH HEIGHT).",)
+    sampling_grp.add_argument("--sample-output", type=str, default="samples.png", help="Output file for generated samples.")
+    sampling_grp.add_argument("--model-path", type=str, help="Path to the trained model checkpoint.")
+    sampling_grp.add_argument("--seed", type=int, help="Random seed for sampling.")
+
     args = parser.parse_args()
 
     if args.train:
@@ -62,7 +65,6 @@ if __name__ == "__main__":
         
     elif args.sample:
         print("Sampling from the diffusion model...")
-
 
         model = UnetDDPM()
         

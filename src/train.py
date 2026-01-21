@@ -7,6 +7,22 @@ import os
 import rich.traceback
 rich.traceback.install()
 
+def save_model(
+    model: torch.nn.Module,
+    sigmas_cumprod: torch.Tensor,
+    T: int,
+    epoch: int,
+    output_path: str = "models",
+):
+    model_path = os.path.join(output_path, f"unet_ddpm-cifar10-T{T}-e{epoch}.pth")
+    torch.save({
+        "model_state": model.state_dict(),
+        "sigmas_cumprod": sigmas_cumprod,
+        "T": T,
+        "epoch": epoch,
+    }, model_path)
+    print(f"Checkpoint saved to {model_path}")
+
 def train_ddpm(
     model: torch.nn.Module,
     train_loader: torch.utils.data.DataLoader,
@@ -14,7 +30,7 @@ def train_ddpm(
     sigmas_cumprod: torch.Tensor,
     T: int,
     output_path: str = "models",
-    checkpoints: int = 10,
+    checkpoints: int | None = None,
 ):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
@@ -67,38 +83,7 @@ def train_ddpm(
             f"Time: {epoch_time:.2f}s"
         )
 
-        # Save checkpoint every `checkpoints` epochs (1-based) after epoch completes
-        if (epoch + 1) % checkpoints == 0:
-            os.makedirs(output_path, exist_ok=True)
-            checkpoint_path = os.path.join(
-                output_path, f"unet_ddpm-cifar10-T{T}-e{epoch+1}.pth"
-            )
-            torch.save({
-                "model_state": model.state_dict(),
-                "sigmas_cumprod": sigmas_cumprod,
-                "T": T,
-                "epoch": epoch + 1,
-            }, checkpoint_path)
-            print(f"Checkpoint saved at epoch {epoch+1} to {checkpoint_path}")
+        if checkpoints is not None and (epoch + 1) % checkpoints == 0:
+            save_model(model, sigmas_cumprod=sigmas_cumprod, T=T, epoch=epoch+1, output_path=output_path)
 
-if __name__ == "__main__":
-    train_dataset, test_dataset = load_datasets()
-    train_loader = get_data_loader(train_dataset, batch_size=64, shuffle=True, num_workers=16)
-
-    model = UnetDDPM()
-    print(model)
-
-    # Hyperparameters for diffusion process
-    T=1000
-    sigmas_cumprod = generate_sigmas_cumprod(T=T, beta_start=0.0001, beta_end=0.02)
-    print(f"sigmas_cumprod shape: {sigmas_cumprod.shape}")
-    train_ddpm(model=model, train_loader=train_loader, sigmas_cumprod=sigmas_cumprod, num_epochs=100, T=T)
-
-    if not os.path.exists("models"):
-        os.makedirs("models")
-
-    torch.save({
-        "model_state": model.state_dict(),
-        "sigmas_cumprod": sigmas_cumprod,
-        "T": T,
-    }, os.path.join("models", "unet_ddpm-cifar10-256-T1000.pth"))
+    save_model(model, sigmas_cumprod=sigmas_cumprod, T=T, epoch=num_epochs, output_path=output_path)
