@@ -14,8 +14,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="A diffusion model application.")
 
     # Training args
-    parser.add_argument("--train", action="store_true", default=False, help="Train the diffusion model.")
-    parser.add_argument("--batch-size", type=int, default=64, help="Batch size for training.")
+    parser.add_argument("--train", action="store_true", default=False, help="Enter training mode for the diffusion model.")
+    parser.add_argument("--batch-size", type=int, default=64, help="Batch size for model input.")
     parser.add_argument("--num-workers", type=int, default=16, help="Number of workers for data loading.")
     parser.add_argument("--no-shuffle", action="store_true", default=False, help="If enabled, do not shuffle the dataset during training.")
     parser.add_argument("--num-epochs", type=int, default=100, help="Number of epochs for training.")
@@ -26,7 +26,12 @@ if __name__ == "__main__":
     parser.add_argument("--beta-end", type=float, default=0.02, help="Ending value of beta for diffusion process.")
     
     # Sampling args
-    parser.add_argument("--sample", action="store_true", default=True, help="Sample from the diffusion model.")
+    parser.add_argument("--sample", action="store_true", default=True, help="Enter sampling mode to generate samples from a trained model.")
+    parser.add_argument("--n-samples", type=int, default=1, help="Number of samples to generate.")
+    parser.add_argument("--sample-size",type=int, nargs=2, default=(32, 32), metavar=("WIDTH", "HEIGHT"), help="Width and height of generated samples (WIDTH HEIGHT).",)
+    parser.add_argument("--sample-output", type=str, default="samples.png", help="Output file for generated samples.")
+    parser.add_argument("--model-path", type=str, help="Path to the trained model checkpoint.")
+    parser.add_argument("--seed", type=int, help="Random seed for sampling.")
     args = parser.parse_args()
 
     if args.train:
@@ -58,24 +63,33 @@ if __name__ == "__main__":
     elif args.sample:
         print("Sampling from the diffusion model...")
 
-        torch.manual_seed(42)
 
         model = UnetDDPM()
+        
         T, sigmas_cumprod = load_ddpm_model(
             model=model,
-            path=os.path.join("models", "unet_ddpm-cifar10-256-T1000.pth"),
+            path=args.model_path,
         )
         
-        print(model)
-        print(f"Loaded model from checkpoint with T={T}")
-        print(f"sigmas_cumprod shape: {sigmas_cumprod.shape}")
+        print(f"Loaded model from {args.model_path}")
+        print(f"Diffusion steps (T): {T}")
+        print(f"Sigmas shape: {sigmas_cumprod.shape}")
+
+        n_samples, sample_size, sample_output = args.n_samples, args.sample_size, args.sample_output
+        if args.seed is not None:
+            torch.manual_seed(args.seed)
 
         samples = sample_ddpm(
             model=model,
             sigmas_cumprod=sigmas_cumprod,
             T=T,
-            shape=(1024, 3, 32, 32),
+            shape=(n_samples, 3, sample_size[0], sample_size[1]),
         )
-
         samples = samples.clamp(-1, 1).cpu()
-        display_image_grid(samples, ncol=32, filename="samples.png", figsize=(20,20))
+        print(f"Generated {n_samples} samples of size {sample_size[0]}x{sample_size[1]}")
+
+        # Display a squared grid of the samples
+        ncol = int(n_samples**0.5)
+        figsize = ((ncol * sample_size[0] + 200) // 100, (ncol * sample_size[1] + 200) // 100)
+        display_image_grid(samples, ncol=ncol, filename=sample_output, figsize=figsize)
+        print(f"Saved samples to {sample_output} of size {figsize[0]*100}x{figsize[1]*100} pixels")

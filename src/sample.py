@@ -7,6 +7,9 @@ from models.unet_ddpm import UnetDDPM
 from utils import display_image_grid
 
 def load_ddpm_model(model: torch.nn.Module, path: str) -> tuple[int, torch.Tensor]:
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"Model checkpoint not found at {path}")
+
     checkpoint = torch.load(path)
     model.load_state_dict(checkpoint["model_state"])
     T = checkpoint["T"]
