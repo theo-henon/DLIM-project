@@ -40,7 +40,7 @@ if __name__ == "__main__":
     model = UnetDDPM()
     T, sigmas_cumprod = load_ddpm_model(
         model=model,
-        path=os.path.join("models", "unet_ddpm-cifar10-256-T1000.pth"),
+        path=os.path.join("models", "unet_ddpm-cifar10-T10-e1.pth"),
     )
     
     print(model)

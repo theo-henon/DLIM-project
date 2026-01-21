@@ -13,12 +13,15 @@ def train_ddpm(
     num_epochs: int,
     sigmas_cumprod: torch.Tensor,
     T: int,
+    output_path: str = "models",
+    checkpoints: int = 10,
 ):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     optimizer = torch.optim.Adam(model.parameters(), lr=1e-4)
 
     model.to(device)
     model.train()
+
 
     for epoch in range(num_epochs):
         epoch_loss = 0.0
@@ -55,11 +58,7 @@ def train_ddpm(
             epoch_loss += loss.item()
 
             if step % 100 == 0:
-                print(
-                    f"[Epoch {epoch+1}/{num_epochs}] "
-                    f"[Step {step}/{len(train_loader)}] "
-                    f"Loss: {loss.item():.6f}"
-                )
+                print(f"[Epoch {epoch+1}/{num_epochs}] [Step {step}/{len(train_loader)}] Loss: {loss.item():.6f}", end="\r")
 
         epoch_time = time.time() - start_time
         print(
@@ -67,6 +66,20 @@ def train_ddpm(
             f"Loss: {epoch_loss / len(train_loader):.6f} | "
             f"Time: {epoch_time:.2f}s"
         )
+
+        # Save checkpoint every `checkpoints` epochs (1-based) after epoch completes
+        if (epoch + 1) % checkpoints == 0:
+            os.makedirs(output_path, exist_ok=True)
+            checkpoint_path = os.path.join(
+                output_path, f"unet_ddpm-cifar10-T{T}-e{epoch+1}.pth"
+            )
+            torch.save({
+                "model_state": model.state_dict(),
+                "sigmas_cumprod": sigmas_cumprod,
+                "T": T,
+                "epoch": epoch + 1,
+            }, checkpoint_path)
+            print(f"Checkpoint saved at epoch {epoch+1} to {checkpoint_path}")
 
 if __name__ == "__main__":
     train_dataset, test_dataset = load_datasets()
