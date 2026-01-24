@@ -1,8 +1,13 @@
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
+from torchinfo import summary
+
+from rich.traceback import install
+install()
 
 from utils import load_datasets, generate_sigmas_cumprod, add_gaussian_noise
+from models.unet_ddpm import UnetDDPM
 
 def plot_noisy_images(dataset, T=1000, steps_to_show=[0, 100, 200, 300, 1000]):
     """
@@ -55,10 +60,26 @@ def plot_noisy_images(dataset, T=1000, steps_to_show=[0, 100, 200, 300, 1000]):
     fig.savefig("noisy_steps_grid.png")
     plt.close(fig)
 
+def print_model_summary(model: torch.nn.Module, input_size: tuple):
+    class Wrapper(torch.nn.Module):
+        def __init__(self, model):
+            super().__init__()
+            self.model = model
+
+        def forward(self, x, t):
+            return self.model(x, t)
+    wrapper_model = Wrapper(model)
+    summary(wrapper_model, input_size=input_size)
 
 if __name__ == "__main__":
     # Load datasets
     train_dataset, _ = load_datasets()
 
     # Plot noisy images at specified timesteps
-    plot_noisy_images(train_dataset, T=1000, steps_to_show=[0, 100, 200, 300, 1000])
+    # plot_noisy_images(train_dataset, T=1000, steps_to_show=[0, 100, 200, 300, 1000])
+
+    # Print model summary
+    unet_ddpm = UnetDDPM()
+    # x de shape (batch, channels, H, W), t de shape (batch,)
+    print_model_summary(unet_ddpm, input_size=((1, 3, 32, 32), (1,)))
+
