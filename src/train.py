@@ -38,7 +38,7 @@ def train_ddpm(
     model.to(device)
     model.train()
 
-
+    history = {"loss": []}
     for epoch in range(num_epochs):
         epoch_loss = 0.0
         start_time = time.time()
@@ -76,6 +76,7 @@ def train_ddpm(
             if step % 100 == 0:
                 print(f"[Epoch {epoch+1}/{num_epochs}] [Step {step}/{len(train_loader)}] Loss: {loss.item():.6f}", end="\r")
 
+        history["loss"].append(loss.item())
         epoch_time = time.time() - start_time
         print(
             f"=== Epoch {epoch+1} completed === "
@@ -87,3 +88,4 @@ def train_ddpm(
             save_model(model, sigmas_cumprod=sigmas_cumprod, T=T, epoch=epoch+1, output_path=output_path)
 
     save_model(model, sigmas_cumprod=sigmas_cumprod, T=T, epoch=num_epochs, output_path=output_path)
+    return history

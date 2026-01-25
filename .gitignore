@@ -226,3 +226,6 @@ data/
 # Model checkpoints
 *.pth
 *.pt
+
+# Analysis outputs
+*.csv
